@@ -4,7 +4,7 @@ from models import db, User
 import re
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$") # makes sure its a valid email address
-MAX_EMAIL_LEN = 120 # matches the String(120) column in models.py
+MAX_EMAIL_LEN = 120 
 MIN_PASSWORD_LEN = 8
 
 def _read_credentials(data): # return (email, password, error) | error = (message, status code) or None
