@@ -1,11 +1,13 @@
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token
+from sqlalchemy.exc import IntegrityError
 from models import db, User
 import re
 
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$") # makes sure its a valid email address
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$") 
 MAX_EMAIL_LEN = 120 
 MIN_PASSWORD_LEN = 8
+MAX_PASSWORD_LEN = 126 # hashing huge passwords is slow
 
 def _read_credentials(data): # return (email, password, error) | error = (message, status code) or None
 
@@ -26,8 +28,6 @@ def _read_credentials(data): # return (email, password, error) | error = (messag
 
     return email, password, None
 
-
-
 def register_user(data):
     email, password, error = _read_credentials(data)
 
@@ -39,6 +39,9 @@ def register_user(data):
     if len(password) < MIN_PASSWORD_LEN:
         return {"error": f"password must be at least {MIN_PASSWORD_LEN} characters"}, 400
 
+    if len(password) > MAX_PASSWORD_LEN:
+        return {"error": f"password must be at most {MAX_PASSWORD_LEN} characters"}, 400
+
     if User.query.filter_by(email=email).first():
         return {"error": "email already registered"}, 409
 
@@ -47,11 +50,15 @@ def register_user(data):
 
     # save user to the database
     db.session.add(user)
-    db.session.commit() # commit also gives user its id
+    try:
+        db.session.commit() # commit also gives user its id
+    except IntegrityError:
+        # two requests registered at the same email at the same moment: both passed the check above,
+        # but the unique constraint rejects the second one 
+        db.session.rollback()
+        return {"error": "email already registered"}, 409
 
     return {"message": "user created", "id": user.id, "email": user.email}, 201
-
-
 
 def login_user(data):
     email, password, error = _read_credentials(data)
@@ -72,10 +79,9 @@ def login_user(data):
         "user": {"id": user.id, "email": user.email, "role": user.role}
     }, 200
 
-
-
 def list_users(requesting_user_id):
     requester = db.session.get(User, requesting_user_id)
+    
     if not requester or requester.role != "admin":
         return {"error": "forbidden"}, 403
 

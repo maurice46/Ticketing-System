@@ -5,12 +5,8 @@ them, so a forgotten variable can nenver silently fall back to a guessable key.
 Local Development: set FLASK_DEBUG=1 to allow insecure built-in dev keys and to 
 run the server in debug mode. 
 Generate a real secret with: python -c "import secrets; print(secret.token_hex(32))"
-Reads the environment variable SECRET_KEY:
-- If it exists, its value is used
-- If it doesn't exist, the default string "dev-secret" is used
-Defines the database connection string for SQLAlchemy:
-- Uses SQLite
-- Stores data in a local file named tickets.db (sqlite:/// -> relative path in the current working directory)
+Database: SQLALCHEMY_DATABASE_URI comes from DATABASE_URL, or defaults to SQLite
+in a local file named tickets.db (sqlite:/// -> relative path in the current working directory)
 """
 import os
 

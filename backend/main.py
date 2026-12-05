@@ -5,7 +5,7 @@ from auth import auth_bp                       # blueprint for /register, /login
 from ticket import ticket_bp                   # blueprint for ticket routes 
 from flask_jwt_extended import JWTManager      # adds JWT login support to Flask
 
-def create_app(): # "application factory": builds and returns a fresh app each call 
+def create_app(): # application factory: builds and returns a fresh app each call 
 
     # create flask app 
     app = Flask(__name__)
@@ -38,6 +38,24 @@ def create_app(): # "application factory": builds and returns a fresh app each c
     def expired_token_callback(jwt_header, jwt_data):
         return {"error": "token_expired",
                 "message": "Token has expired"}, 401
+
+    # Flask's own errors are HTML pages by default; return JSON like the rest of the API
+    @app.errorhandler(404) # unknown URL
+    def not_found(e):
+        return {"error": "not_found",
+            "message": "Resource not found"}, 404
+
+    @app.errorhandler(405) # right URL, wrong HTTP method (e.g. GET on /login)
+    def method_not_allowed(e):
+        return {"error": "method_not_allowed",
+                "message": "Method not allowed for this URL"}, 405
+
+
+    @app.errorhandler(500) # unexpected crash: never leak a stack trace to the client
+    def server_error(e):
+        db.session.rollback() # discard any half-finished database work
+        return {"error": "server_error",
+                "message": "Internal server error"}, 500
 
 
     # register blueprints: url_prefix is added in front of every route in the blueprint 
